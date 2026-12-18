@@ -15,6 +15,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <script src="firebase-config.js"></script>
+    <script src="otp-client.js"></script>
     <style>
       :root {
         --ink: #1f2a37;
@@ -1147,9 +1148,9 @@
             borrowerOtpStatus.classList.remove("success");
             return;
           }
-          if (!emailOtpFunctions) {
+          if (!window.rakCeriaOtp) {
             borrowerOtpStatus.textContent =
-              "Layanan OTP belum tersedia. Cloud Functions belum dikonfigurasi.";
+              "Layanan OTP belum tersedia. Muat ulang halaman dan coba lagi.";
             borrowerOtpStatus.classList.remove("success");
             return;
           }
@@ -1161,10 +1162,9 @@
           verifiedBorrowerEmail = "";
           borrowerEmailVerifiedAt = null;
           try {
-            await emailOtpFunctions
-              .httpsCallable("sendBorrowerEmailOtp")({ email });
+            await window.rakCeriaOtp.send(email);
             borrowerOtpStatus.textContent =
-              "Kode OTP dikirim. Periksa inbox atau folder spam.";
+              "Kode OTP dikirim ke email. Periksa inbox atau folder spam.";
           } catch (otpError) {
             console.error(otpError);
             borrowerOtpStatus.textContent =
@@ -1189,9 +1189,9 @@
             borrowerOtpStatus.classList.remove("success");
             return;
           }
-          if (!emailOtpFunctions) {
+          if (!window.rakCeriaOtp) {
             borrowerOtpStatus.textContent =
-              "Layanan OTP belum tersedia. Cloud Functions belum dikonfigurasi.";
+              "Layanan OTP belum tersedia. Muat ulang halaman dan coba lagi.";
             borrowerOtpStatus.classList.remove("success");
             return;
           }
@@ -1201,10 +1201,9 @@
           borrowerOtpStatus.textContent = "Memverifikasi kode...";
           borrowerOtpStatus.classList.remove("success");
           try {
-            const result = await emailOtpFunctions
-              .httpsCallable("verifyBorrowerEmailOtp")({ email, code });
+            const result = await window.rakCeriaOtp.verify(email, code);
             verifiedBorrowerEmail = email;
-            borrowerEmailVerifiedAt = result.data.verifiedAt;
+            borrowerEmailVerifiedAt = result.verifiedAt || Date.now();
             borrowerOtpStatus.textContent = "Email berhasil diverifikasi.";
             borrowerOtpStatus.classList.add("success");
           } catch (otpError) {

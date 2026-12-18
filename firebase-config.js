@@ -13,3 +13,7 @@ window.firebaseConfig = {
   messagingSenderId: "150536235891",
   appId: "1:150536235891:web:9166b1ba3253776e197306",
 };
+// Tempel URL Web App Google Apps Script (berakhiran /exec) di bawah ini.
+// Lihat panduan singkat di OTP_FREE_SETUP.md.
+window.otpWebAppUrl =
+  "https://script.google.com/macros/s/AKfycbw_sRM0IrBCtYLco7QmBgE4uRN4bqw4BJAiWHRVcWzMwDHUmlA8NL8Ma_UBpbFr7ejEYA/exec";
