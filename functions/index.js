@@ -49,6 +49,20 @@ function challengeRef(email) {
   return db.collection("emailOtpChallenges").doc(emailHash(email));
 }
 
+async function clearFailedChallenge(ref, codeHash, sentAt) {
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists) {
+      return;
+    }
+
+    const challenge = snapshot.data();
+    if (challenge.lastSentAt === sentAt && challenge.codeHash === codeHash) {
+      transaction.delete(ref);
+    }
+  });
+}
+
 function otpHash(email, code) {
   return createHmac("sha256", otpHashSecret.value())
     .update(`${email}|${code}`)
@@ -170,13 +184,26 @@ exports.sendBorrowerEmailOtp = onCall(
       });
 
       if (!response.ok) {
-        console.error("Resend rejected OTP email:", response.status);
+        const responseBody = (await response.text()).slice(0, 1000);
+        console.error("Resend rejected OTP email:", {
+          status: response.status,
+          body: responseBody,
+        });
         throw new HttpsError(
           "unavailable",
           "Email OTP gagal dikirim. Periksa konfigurasi layanan email.",
         );
       }
     } catch (error) {
+      try {
+        await clearFailedChallenge(ref, otpHash(email, code), now);
+      } catch (cleanupError) {
+        console.error(
+          "Failed to clear undelivered OTP challenge:",
+          cleanupError,
+        );
+      }
+
       if (error instanceof HttpsError) {
         throw error;
       }
