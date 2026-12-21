@@ -220,6 +220,141 @@
         display: grid;
         gap: 10px;
       }
+      .book-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .book-toolbar h2 {
+        margin: 0;
+      }
+      .book-filters {
+        display: flex;
+        gap: 8px;
+        flex: 1;
+        min-width: 220px;
+        max-width: 420px;
+      }
+      .book-filters input {
+        flex: 1;
+        min-width: 140px;
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      .book-filters select {
+        width: auto;
+        min-width: 112px;
+        padding: 8px 10px;
+        font-size: 13px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #fbfdff;
+        color: var(--ink);
+      }
+      .book-catalog-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+        max-height: 440px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+      .book-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        background: #fbfdfc;
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+      .book-card:hover {
+        border-color: #b7d3c9;
+        box-shadow: 0 4px 14px rgba(24, 51, 48, 0.06);
+      }
+      .book-thumb {
+        width: 48px;
+        height: 64px;
+        border-radius: 8px;
+        flex-shrink: 0;
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+        overflow: hidden;
+        color: #fff;
+        background: var(--blue);
+      }
+      .book-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .book-card-body {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .book-card-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink);
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+      }
+      .book-card-author {
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .book-card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .book-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      .badge-cat {
+        background: #eaf3f0;
+        color: #295e56;
+      }
+      .badge-avail {
+        background: #e5f5ec;
+        color: #246b45;
+      }
+      .badge-loaned {
+        background: #fdecec;
+        color: #b43c38;
+      }
       .book-row,
       .loan-row {
         display: flex;
@@ -292,6 +427,20 @@
         max-width: 100%;
         max-height: 75vh;
         margin: 16px auto 0;
+      }
+      .ktp-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .ktp-thumb {
+        width: 48px;
+        height: 32px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        cursor: pointer;
+        background: #f8fafc;
       }
       :root {
         --ink: #183330;
@@ -709,8 +858,23 @@
 
         <div>
           <section class="panel">
-            <h2>Daftar Buku</h2>
-            <div class="book-list" id="bookList"></div>
+            <div class="book-toolbar">
+              <h2>Daftar Buku</h2>
+              <div class="book-filters">
+                <input
+                  id="bookSearchInput"
+                  type="search"
+                  placeholder="Cari judul, penulis, kategori..."
+                  aria-label="Cari buku"
+                />
+                <select id="bookStatusFilter" aria-label="Filter status buku">
+                  <option value="all">Semua</option>
+                  <option value="available">Tersedia</option>
+                  <option value="borrowed">Dipinjam</option>
+                </select>
+              </div>
+            </div>
+            <div class="book-catalog-grid" id="bookList"></div>
           </section>
           <section class="panel">
             <h2>Catat Peminjaman</h2>
@@ -1355,14 +1519,53 @@
         document.getElementById("bookCount").textContent = books.length;
         document.getElementById("loanCount").textContent = activeLoans.length;
         document.getElementById("historyCount").textContent = loans.length;
-        document.getElementById("bookList").innerHTML = books.length
-          ? books
-              .map(
-                (book) =>
-                  `<div class="book-row"><div><strong>${escapeHtml(book.icon || "📘")} ${escapeHtml(book.title)}</strong><small>${escapeHtml(book.author)} · ${escapeHtml(book.cat)} · ${book.available === false ? "Sedang dipinjam" : "Tersedia"}</small></div><button class="btn btn-danger" data-delete="${escapeHtml(book.id)}" type="button" ${book.available === false ? "disabled" : ""}>Hapus</button></div>`,
-              )
+        const bookQuery = (
+          document.getElementById("bookSearchInput")?.value || ""
+        )
+          .trim()
+          .toLowerCase();
+        const bookStatus =
+          document.getElementById("bookStatusFilter")?.value || "all";
+        const filteredBooks = books.filter((book) => {
+          const isBorrowed = book.available === false;
+          if (bookStatus === "available" && isBorrowed) return false;
+          if (bookStatus === "borrowed" && !isBorrowed) return false;
+          if (!bookQuery) return true;
+          return (
+            String(book.title || "").toLowerCase().includes(bookQuery) ||
+            String(book.author || "").toLowerCase().includes(bookQuery) ||
+            String(book.cat || "").toLowerCase().includes(bookQuery)
+          );
+        });
+        document.getElementById("bookList").innerHTML = filteredBooks.length
+          ? filteredBooks
+              .map((book) => {
+                const isBorrowed = book.available === false;
+                const thumbBg =
+                  typeof book.color === "string" &&
+                  /^#[0-9a-f]{3,8}$/i.test(book.color)
+                    ? book.color
+                    : "#267a70";
+                const thumbInner = book.cover
+                  ? `<img src="${escapeHtml(book.cover)}" alt="Sampul ${escapeHtml(book.title)}" loading="lazy" />`
+                  : escapeHtml(book.icon || "📘");
+                return `<div class="book-card">
+                  <div class="book-thumb" style="background:${thumbBg};">${thumbInner}</div>
+                  <div class="book-card-body">
+                    <div class="book-card-title" title="${escapeHtml(book.title)}">${escapeHtml(book.title)}</div>
+                    <div class="book-card-author">${escapeHtml(book.author || "Tanpa penulis")}</div>
+                    <div class="book-card-meta">
+                      <div class="book-badges">
+                        <span class="badge badge-cat">${escapeHtml(book.cat || "Umum")}</span>
+                        <span class="badge ${isBorrowed ? "badge-loaned" : "badge-avail"}">${isBorrowed ? "Dipinjam" : "Tersedia"}</span>
+                      </div>
+                      <button class="btn btn-danger" data-delete="${escapeHtml(book.id)}" type="button" ${isBorrowed ? "disabled" : ""}>Hapus</button>
+                    </div>
+                  </div>
+                </div>`;
+              })
               .join("")
-          : "<p>Belum ada buku.</p>";
+          : `<p style="color:var(--muted);margin:4px 0;">${books.length ? "Tidak ada buku yang cocok dengan pencarian." : "Belum ada buku."}</p>`;
         const availableBooks = books.filter((book) => book.available !== false);
         document.getElementById("loanBook").innerHTML = availableBooks.length
           ? availableBooks
@@ -1409,7 +1612,7 @@
           ? loans
               .map(
                 (loan) =>
-                  `<tr><td>${escapeHtml(loan.bookTitle)}</td><td>${escapeHtml(loan.borrowerName)}</td><td>${escapeHtml(loan.contact)}</td><td>${escapeHtml(loan.email || "-")}</td><td>${loan.ktpPhoto ? `<button class="btn btn-muted" data-ktp="${escapeHtml(loan.id)}" type="button">Lihat KTP</button>` : "-"}</td><td>${escapeHtml(loan.loanDate)} ${escapeHtml(loan.loanTime)}</td><td>${loan.status === "active" ? "Sedang dipinjam" : `Dikembalikan · ${formatDate(loan.returnedAt)}`}</td></tr>`,
+                  `<tr><td>${escapeHtml(loan.bookTitle)}</td><td>${escapeHtml(loan.borrowerName)}</td><td>${escapeHtml(loan.contact)}</td><td>${escapeHtml(loan.email || "-")}${loan.emailVerified ? " ✓" : ""}</td><td>${loan.ktpPhoto ? `<div class="ktp-cell"><img class="ktp-thumb" src="${escapeHtml(loan.ktpPhoto)}" alt="KTP ${escapeHtml(loan.borrowerName)}" data-ktp="${escapeHtml(loan.id)}" /><button class="btn btn-muted" data-ktp="${escapeHtml(loan.id)}" type="button">Lihat KTP</button></div>` : "-"}</td><td>${escapeHtml(loan.loanDate)} ${escapeHtml(loan.loanTime)}</td><td>${loan.status === "active" ? "Sedang dipinjam" : `Dikembalikan · ${formatDate(loan.returnedAt)}`}</td></tr>`,
               )
               .join("")
           : '<tr><td colspan="7">Belum ada history peminjaman.</td></tr>';
@@ -1418,6 +1621,8 @@
             (button.onclick = () => {
               const loan = loans.find((item) => item.id === button.dataset.ktp);
               if (!loan?.ktpPhoto) return;
+              document.getElementById("ktpModalTitle").textContent =
+                `Foto KTP — ${loan.borrowerName || "Peminjam"}`;
               document.getElementById("ktpPreview").src = loan.ktpPhoto;
               document.getElementById("ktpModal").classList.remove("hidden");
             }),
@@ -1428,6 +1633,18 @@
         document.getElementById("ktpPreview").removeAttribute("src");
         document.getElementById("ktpModal").classList.add("hidden");
       };
+      document
+        .getElementById("bookSearchInput")
+        ?.addEventListener("input", render);
+      document
+        .getElementById("bookStatusFilter")
+        ?.addEventListener("change", render);
+      document.getElementById("ktpModal").addEventListener("click", (event) => {
+        if (event.target.id === "ktpModal") {
+          document.getElementById("ktpPreview").removeAttribute("src");
+          document.getElementById("ktpModal").classList.add("hidden");
+        }
+      });
 
       function setDefaultLoanDateTime() {
         const now = new Date();
@@ -1442,6 +1659,37 @@
           .slice(0, 5);
       }
 
+      let unsubscribeBooks = null;
+      let unsubscribeLoans = null;
+
+      function stopRealtimeSync() {
+        if (unsubscribeBooks) {
+          unsubscribeBooks();
+          unsubscribeBooks = null;
+        }
+        if (unsubscribeLoans) {
+          unsubscribeLoans();
+          unsubscribeLoans = null;
+        }
+      }
+
+      function startRealtimeSync() {
+        stopRealtimeSync();
+        if (!booksCollection || !loansCollection) return;
+        unsubscribeBooks = booksCollection
+          .orderBy("title")
+          .onSnapshot((snapshot) => {
+            books = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+            render();
+          });
+        unsubscribeLoans = loansCollection
+          .orderBy("borrowedAt", "desc")
+          .onSnapshot((snapshot) => {
+            loans = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+            render();
+          });
+      }
+
       async function showAdmin() {
         loginView.classList.add("hidden");
         adminView.classList.remove("hidden");
@@ -1449,12 +1697,14 @@
         await seedBooksIfEmpty();
         await refresh();
         setDefaultLoanDateTime();
+        startRealtimeSync();
       }
 
       if (auth) {
         auth.onAuthStateChanged((user) => {
           if (user) verifyAdmin(user);
           else {
+            stopRealtimeSync();
             adminView.classList.add("hidden");
             loginView.classList.remove("hidden");
           }

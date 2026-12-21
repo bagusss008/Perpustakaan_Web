@@ -497,6 +497,19 @@
         font-size: 11.5px;
         margin-top: 5px;
       }
+      .ktp-preview-thumb {
+        display: none;
+        width: 100%;
+        max-height: 150px;
+        object-fit: contain;
+        margin-top: 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: #fff;
+      }
+      .ktp-preview-thumb.visible {
+        display: block;
+      }
       .modal-actions {
         display: flex;
         gap: 8px;
@@ -778,6 +791,23 @@
             </button>
           </div>
           <p class="otp-status" id="borrowerOtpStatus" aria-live="polite"></p>
+        </div>
+        <div class="field">
+          <label for="borrowerKtp">Foto KTP (JPG/PNG/WebP)</label>
+          <input
+            type="file"
+            id="borrowerKtp"
+            accept="image/jpeg,image/png,image/webp"
+          />
+          <span class="file-hint"
+            >Wajib unggah foto KTP untuk verifikasi admin (otomatis dikompres
+            jika ukuran besar).</span
+          >
+          <img
+            id="borrowerKtpPreview"
+            class="ktp-preview-thumb"
+            alt="Pratinjau foto KTP"
+          />
         </div>
         <div class="field">
           <label for="loanDate">Tanggal peminjaman</label>
@@ -1155,7 +1185,7 @@
           </div>
         </div>
       </div>
-      <button class="return-btn" data-id="${id}">Kembalikan</button>
+      <button class="return-btn" data-id="${escapeHtml(idStr)}">Hapus dari daftar</button>
     `;
           listEl.appendChild(row);
         });
@@ -1265,8 +1295,77 @@
       const borrowerEmailInput = document.getElementById("borrowerEmail");
       const borrowerOtpInput = document.getElementById("borrowerEmailOtp");
       const borrowerOtpStatus = document.getElementById("borrowerOtpStatus");
+      const borrowerKtpInput = document.getElementById("borrowerKtp");
+      const borrowerKtpPreview = document.getElementById("borrowerKtpPreview");
       let verifiedBorrowerEmail = "";
       let borrowerEmailVerifiedAt = null;
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function prepareKtpDataUrl(file) {
+        const originalDataUrl = await readFileAsDataUrl(file);
+        if (originalDataUrl.length <= 540000) {
+          return originalDataUrl;
+        }
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1000;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              const ratio = Math.min(maxDim / width, maxDim / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            let quality = 0.78;
+            let compressed = canvas.toDataURL("image/jpeg", quality);
+            while (compressed.length > 540000 && quality > 0.35) {
+              quality -= 0.1;
+              compressed = canvas.toDataURL("image/jpeg", quality);
+            }
+            if (compressed.length > 580000) {
+              reject(
+                new Error(
+                  "Ukuran foto KTP terlalu besar. Pilih foto dengan ukuran lebih kecil.",
+                ),
+              );
+              return;
+            }
+            resolve(compressed);
+          };
+          img.onerror = () =>
+            reject(new Error("File foto KTP gagal dibaca. Gunakan JPG/PNG/WebP."));
+          img.src = originalDataUrl;
+        });
+      }
+
+      borrowerKtpInput.addEventListener("change", async () => {
+        const file = borrowerKtpInput.files[0];
+        if (!file) {
+          borrowerKtpPreview.removeAttribute("src");
+          borrowerKtpPreview.classList.remove("visible");
+          return;
+        }
+        try {
+          const previewUrl = await readFileAsDataUrl(file);
+          borrowerKtpPreview.src = previewUrl;
+          borrowerKtpPreview.classList.add("visible");
+        } catch (e) {
+          borrowerKtpPreview.classList.remove("visible");
+        }
+      });
 
       borrowerEmailInput.addEventListener("input", () => {
         if (
@@ -1390,6 +1489,9 @@
         document.getElementById("borrowerContact").value = "";
         borrowerEmailInput.value = "";
         borrowerOtpInput.value = "";
+        borrowerKtpInput.value = "";
+        borrowerKtpPreview.removeAttribute("src");
+        borrowerKtpPreview.classList.remove("visible");
         verifiedBorrowerEmail = "";
         borrowerEmailVerifiedAt = null;
         borrowerOtpStatus.textContent = "";
@@ -1407,12 +1509,13 @@
       }
 
       document.getElementById("borrowCancelBtn").onclick = closeBorrowModal;
-      document.getElementById("borrowSubmitBtn").onclick = () => {
+      document.getElementById("borrowSubmitBtn").onclick = async () => {
         const borrowerName = document
           .getElementById("borrowerName")
           .value.trim();
         const contact = document.getElementById("borrowerContact").value.trim();
         const email = borrowerEmailInput.value.trim().toLowerCase();
+        const ktpFile = borrowerKtpInput.files[0];
         const loanDate = document.getElementById("loanDate").value;
         const loanTime = document.getElementById("loanTime").value;
 
@@ -1430,45 +1533,110 @@
             "Verifikasi email peminjam dengan kode OTP sebelum meminjam.";
           return;
         }
+        if (
+          !ktpFile ||
+          !["image/jpeg", "image/png", "image/webp"].includes(ktpFile.type)
+        ) {
+          borrowError.textContent =
+            "Unggah foto KTP yang valid (JPG, PNG, atau WebP).";
+          return;
+        }
 
-        const start = new Date(`${loanDate}T${loanTime}`);
-        const borrowedAt = Number.isNaN(start.getTime())
-          ? Date.now()
-          : start.getTime();
-        const loanId = `${pendingBookId}-${borrowedAt}`;
-        const book = getBooks().find((item) => item.id === pendingBookId);
-        const loan = {
-          loanId,
-          borrowerName,
-          contact,
-          email,
-          emailVerified: true,
-          emailVerifiedAt: borrowerEmailVerifiedAt,
-          loanDate,
-          loanTime,
-          borrowedAt,
-          dueAt: borrowedAt + LOAN_DAYS * 24 * 60 * 60 * 1000,
-        };
-        loans[pendingBookId] = loan;
-        loanHistory.push({
-          loanId,
-          bookId: pendingBookId,
-          bookTitle: book ? book.title : "Buku tidak ditemukan",
-          borrowerName,
-          contact,
-          email,
-          emailVerified: true,
-          emailVerifiedAt: borrowerEmailVerifiedAt,
-          loanDate,
-          loanTime,
-          borrowedAt,
-          status: "Sedang dipinjam",
-          returnedAt: null,
-        });
-        saveLoans(loans);
-        saveLoanHistory(loanHistory);
-        closeBorrowModal();
-        render();
+        const submitBtn = document.getElementById("borrowSubmitBtn");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Menyimpan...";
+        borrowError.textContent = "";
+
+        try {
+          const ktpPhoto = await prepareKtpDataUrl(ktpFile);
+          const start = new Date(`${loanDate}T${loanTime}`);
+          const borrowedAt = Number.isNaN(start.getTime())
+            ? Date.now()
+            : start.getTime();
+          const dueAt = borrowedAt + LOAN_DAYS * 24 * 60 * 60 * 1000;
+          const book = getBooks().find(
+            (item) => String(item.id) === String(pendingBookId),
+          );
+          const bookTitle = book ? book.title : "Buku tidak ditemukan";
+          const bookRef = db.collection("books").doc(String(pendingBookId));
+          const loanRef = db.collection("loans").doc();
+
+          await db.runTransaction(async (transaction) => {
+            const bookSnapshot = await transaction.get(bookRef);
+            if (
+              !bookSnapshot.exists ||
+              bookSnapshot.data().available === false
+            ) {
+              throw new Error(
+                "Maaf, buku ini sudah dipinjam orang lain atau tidak tersedia.",
+              );
+            }
+            transaction.update(bookRef, { available: false });
+            transaction.set(loanRef, {
+              bookId: String(pendingBookId),
+              bookTitle,
+              borrowerName,
+              contact,
+              email,
+              emailVerified: true,
+              emailVerifiedAt: borrowerEmailVerifiedAt,
+              ktpPhoto,
+              loanDate,
+              loanTime,
+              borrowedAt,
+              dueAt,
+              status: "active",
+              returnedAt: null,
+            });
+          });
+
+          const loanId = loanRef.id;
+          const localLoan = {
+            loanId,
+            borrowerName,
+            contact,
+            email,
+            emailVerified: true,
+            emailVerifiedAt: borrowerEmailVerifiedAt,
+            loanDate,
+            loanTime,
+            borrowedAt,
+            dueAt,
+          };
+          loans[pendingBookId] = localLoan;
+          loanHistory.push({
+            loanId,
+            bookId: pendingBookId,
+            bookTitle,
+            borrowerName,
+            contact,
+            email,
+            emailVerified: true,
+            emailVerifiedAt: borrowerEmailVerifiedAt,
+            loanDate,
+            loanTime,
+            borrowedAt,
+            status: "Sedang dipinjam",
+            returnedAt: null,
+          });
+          saveLoans(loans);
+          saveLoanHistory(loanHistory);
+          closeBorrowModal();
+          await loadCatalogBooks();
+        } catch (saveError) {
+          console.error("Gagal menyimpan peminjaman ke Firestore:", saveError);
+          if (saveError && saveError.code === "permission-denied") {
+            borrowError.textContent =
+              "Peminjaman ditolak Firestore Rules. Pastikan aturan Firestore terbaru sudah dipublikasikan oleh admin.";
+          } else {
+            borrowError.textContent =
+              (saveError && saveError.message) ||
+              "Peminjaman gagal disimpan. Periksa koneksi internet dan coba lagi.";
+          }
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Konfirmasi Pinjam";
+        }
       };
 
       render();

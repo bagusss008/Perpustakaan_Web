@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid in [
+          '0n1b1b1PtFN5uGEiGktpZwk9Fi02',
+          'OK5SuKHqqERONuUoJ0lMDwU7sXB3'
+        ];
+    }
+
+    function isValidPublicLoan() {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+          'bookId',
+          'bookTitle',
+          'borrowerName',
+          'contact',
+          'email',
+          'emailVerified',
+          'emailVerifiedAt',
+          'ktpPhoto',
+          'loanDate',
+          'loanTime',
+          'borrowedAt',
+          'dueAt',
+          'status',
+          'returnedAt'
+        ])
+        && d.bookId is string && d.bookId.size() > 0
+        && d.bookTitle is string && d.bookTitle.size() > 0 && d.bookTitle.size() <= 200
+        && d.borrowerName is string && d.borrowerName.size() > 0 && d.borrowerName.size() <= 120
+        && d.contact is string && d.contact.size() > 0 && d.contact.size() <= 50
+        && d.email is string && d.email.size() > 0 && d.email.size() <= 254
+        && d.emailVerified == true
+        && d.emailVerifiedAt is number
+        && d.ktpPhoto is string && d.ktpPhoto.size() > 0 && d.ktpPhoto.size() <= 600000
+        && d.loanDate is string && d.loanDate.size() > 0
+        && d.loanTime is string && d.loanTime.size() > 0
+        && d.borrowedAt is number
+        && d.dueAt is number
+        && d.status == 'active'
+        && d.returnedAt == null;
+    }
+
+    match /books/{bookId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['available'])
+        && (!('available' in resource.data) || resource.data.available == true)
+        && request.resource.data.available == false
+      );
+    }
+
+    match /loans/{loanId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || isValidPublicLoan();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
