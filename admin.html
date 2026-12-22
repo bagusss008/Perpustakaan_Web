@@ -13,7 +13,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <script src="firebase-config.js"></script>
     <script src="otp-client.js"></script>
     <style>
@@ -1130,9 +1129,9 @@
         : null;
       const auth = firebaseApp ? firebase.auth() : null;
       const db = firebaseApp ? firebase.firestore() : null;
-      const emailOtpFunctions = firebaseApp
-        ? firebaseApp.functions("asia-southeast1")
-        : null;
+      if (db) {
+        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+      }
       const booksCollection = db ? db.collection("books") : null;
       const loansCollection = db ? db.collection("loans") : null;
       const COLORS = ["#ff6b5b", "#ffc94a", "#3fa875", "#3e8eed", "#9b5de5"];

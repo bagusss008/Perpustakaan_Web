@@ -9,7 +9,6 @@
     <title>Rak Ceria — Perpustakaan Anak</title>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
     <script src="firebase-config.js"></script>
     <script src="otp-client.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -80,7 +79,7 @@
 
       header.hero {
         padding: 28px 20px 22px;
-        background: url("revisi background.png") center / cover no-repeat;
+        background: #3e8eed url("hero-bg.jpg") center / cover no-repeat;
         color: #fff;
         border-bottom-left-radius: 32px;
         border-bottom-right-radius: 32px;
@@ -418,6 +417,161 @@
         font-size: 38px;
         margin-bottom: 8px;
       }
+      .load-more-wrap {
+        text-align: center;
+        margin-top: 18px;
+      }
+      .load-more-btn {
+        border: none;
+        background: var(--sky);
+        color: #fff;
+        font-family: "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 14px;
+        padding: 11px 22px;
+        border-radius: 999px;
+        cursor: pointer;
+        box-shadow: 0 4px 0 rgba(62, 142, 237, 0.28);
+      }
+      .load-more-btn:active {
+        transform: translateY(1px);
+      }
+      .retry-btn {
+        margin-left: 8px;
+        border: none;
+        background: var(--sky);
+        color: #fff;
+        font-family: "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      @media (max-width: 600px) {
+        header.hero {
+          padding: 20px 14px 18px;
+          border-bottom-left-radius: 22px;
+          border-bottom-right-radius: 22px;
+        }
+        header.hero::after {
+          display: none;
+        }
+        .brand-logo {
+          width: min(140px, 42vw);
+          margin-bottom: 8px;
+        }
+        .hero p {
+          font-size: 14px;
+        }
+        .hero-badge {
+          font-size: 12.5px;
+          padding: 6px 12px;
+          backdrop-filter: none;
+          background: rgba(0, 0, 0, 0.25);
+        }
+        main {
+          padding: 16px 12px 48px;
+        }
+        .my-books {
+          padding: 14px;
+          margin-bottom: 18px;
+        }
+        .loan-row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .loan-info {
+          width: 100%;
+        }
+        .loan-title {
+          white-space: normal;
+        }
+        .loan-due {
+          white-space: normal;
+        }
+        .return-btn {
+          width: 100%;
+          text-align: center;
+          padding: 9px 14px;
+        }
+        .toolbar {
+          margin-bottom: 12px;
+        }
+        .search-box {
+          padding: 9px 14px;
+        }
+        .search-box input,
+        .field input,
+        .field select,
+        .field textarea {
+          font-size: 16px;
+        }
+        .chips {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          padding-bottom: 6px;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+        }
+        .chips::-webkit-scrollbar {
+          display: none;
+        }
+        .chip {
+          flex-shrink: 0;
+          padding: 8px 14px;
+          font-size: 13px;
+        }
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px 10px;
+        }
+        .book {
+          animation: none;
+        }
+        .book:hover {
+          transform: none;
+        }
+        .book-cover {
+          height: 86px;
+          font-size: 34px;
+        }
+        .book-body {
+          padding: 8px 9px 10px;
+        }
+        .book-title {
+          font-size: 13.5px;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .book-blurb {
+          font-size: 12px;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .borrow-btn {
+          padding: 9px 8px;
+          font-size: 12.5px;
+          min-height: 38px;
+        }
+        .modal-overlay {
+          padding: 10px;
+          align-items: flex-end;
+        }
+        .modal-box {
+          max-width: 100%;
+          max-height: 92vh;
+          padding: 18px 16px 16px;
+          border-radius: 16px 16px 10px 10px;
+        }
+        .otp-actions {
+          flex-direction: column;
+        }
+      }
 
       footer {
         text-align: center;
@@ -728,8 +882,9 @@
       <div class="hero-inner">
         <img
           class="brand-logo"
-          src="logo%20perpustakaan.png"
+          src="logo-rakceria.png"
           alt="Logo perpustakaan anak"
+          decoding="async"
         />
         <h1>Rak Ceria 🌈</h1>
         <p>
@@ -854,6 +1009,11 @@
           Memuat daftar buku...
         </p>
         <div class="grid" id="bookGrid"></div>
+        <div class="load-more-wrap" id="loadMoreWrap" style="display: none">
+          <button class="load-more-btn" id="loadMoreBtn" type="button">
+            Tampilkan Lebih Banyak
+          </button>
+        </div>
         <div class="empty-state" id="emptyState" style="display: none">
           <div>🙈</div>
           Buku tidak ditemukan. Coba kata lain, ya!
@@ -869,7 +1029,7 @@
     <script>
       const firebaseApp = firebase.initializeApp(window.firebaseConfig);
       const db = firebaseApp.firestore();
-      const emailOtpFunctions = firebaseApp.functions("asia-southeast1");
+      db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
 
       const DEFAULT_BOOKS = [
         {
@@ -1008,7 +1168,8 @@
       let catalogBooks = [];
       let catalogBooksLoaded = false;
 
-      let state = { search: "", category: "Semua" };
+      const VISIBLE_STEP = 18;
+      let state = { search: "", category: "Semua", visibleCount: VISIBLE_STEP };
 
       function loadCustomBooks() {
         try {
@@ -1047,6 +1208,10 @@
       }
 
       async function loadCatalogBooks() {
+        const noticeEl = document.getElementById("catalogNotice");
+        if (!catalogBooksLoaded) {
+          noticeEl.textContent = "Memuat daftar buku...";
+        }
         try {
           const snapshot = await db.collection("books").orderBy("title").get();
           catalogBooks = snapshot.docs.map((doc) => ({
@@ -1054,12 +1219,14 @@
             ...doc.data(),
           }));
           catalogBooksLoaded = true;
-          document.getElementById("catalogNotice").textContent = "";
+          noticeEl.textContent = "";
           render();
         } catch (error) {
           console.error("Gagal memuat katalog buku dari Firestore", error);
-          document.getElementById("catalogNotice").textContent =
-            "Daftar buku terbaru belum bisa dimuat. Periksa koneksi dan aturan Firestore.";
+          noticeEl.innerHTML =
+            'Daftar buku belum bisa dimuat. Periksa koneksi internet Anda. <button class="retry-btn" id="retryCatalogBtn" type="button">Coba lagi</button>';
+          const retryBtn = document.getElementById("retryCatalogBtn");
+          if (retryBtn) retryBtn.onclick = loadCatalogBooks;
         }
       }
 
@@ -1134,6 +1301,7 @@
           btn.textContent = cat;
           btn.onclick = () => {
             state.category = cat;
+            state.visibleCount = VISIBLE_STEP;
             render();
           };
           wrap.appendChild(btn);
@@ -1210,7 +1378,16 @@
       function renderGrid() {
         const grid = document.getElementById("bookGrid");
         const empty = document.getElementById("emptyState");
+        const loadMoreWrap = document.getElementById("loadMoreWrap");
+        const loadMoreBtn = document.getElementById("loadMoreBtn");
         grid.innerHTML = "";
+
+        if (!catalogBooksLoaded) {
+          empty.style.display = "none";
+          if (loadMoreWrap) loadMoreWrap.style.display = "none";
+          return;
+        }
+
         const q = state.search.trim().toLowerCase();
         const filtered = getBooks().filter((b) => {
           const matchCat =
@@ -1224,16 +1401,20 @@
 
         document.getElementById("shelfTitle").textContent =
           state.category === "Semua"
-            ? "🪄 Semua Buku"
-            : `🪄 Kategori: ${state.category}`;
+            ? `🪄 Semua Buku (${filtered.length})`
+            : `🪄 Kategori: ${state.category} (${filtered.length})`;
 
         if (filtered.length === 0) {
           empty.style.display = "block";
+          if (loadMoreWrap) loadMoreWrap.style.display = "none";
           return;
         }
         empty.style.display = "none";
 
-        filtered.forEach((book) => {
+        const visibleBooks = filtered.slice(0, state.visibleCount);
+        const fragment = document.createDocumentFragment();
+
+        visibleBooks.forEach((book) => {
           const isBorrowed =
             !!loans[book.id] || book.available === false;
           const color =
@@ -1244,7 +1425,7 @@
               : "var(--sky)";
           const cover = String(book.cover || "");
           const coverMarkup = cover
-            ? `<img src="${escapeHtml(cover)}" alt="Sampul ${escapeHtml(book.title)}">`
+            ? `<img src="${escapeHtml(cover)}" alt="Sampul ${escapeHtml(book.title)}" loading="lazy" decoding="async">`
             : escapeHtml(book.icon || "📘");
           const card = document.createElement("div");
           card.className = "book";
@@ -1260,8 +1441,19 @@
         </button>
       </div>
     `;
-          grid.appendChild(card);
+          fragment.appendChild(card);
         });
+        grid.appendChild(fragment);
+
+        const remaining = filtered.length - visibleBooks.length;
+        if (loadMoreWrap && loadMoreBtn) {
+          if (remaining > 0) {
+            loadMoreWrap.style.display = "block";
+            loadMoreBtn.textContent = `Tampilkan Lebih Banyak (${remaining} buku lagi)`;
+          } else {
+            loadMoreWrap.style.display = "none";
+          }
+        }
 
         grid.querySelectorAll(".borrow-btn.available").forEach((btn) => {
           btn.onclick = () => {
@@ -1284,9 +1476,17 @@
         renderBadge();
       }
 
+      let searchDebounceTimer = null;
       document.getElementById("searchInput").addEventListener("input", (e) => {
         state.search = e.target.value;
-        render();
+        state.visibleCount = VISIBLE_STEP;
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(renderGrid, 150);
+      });
+
+      document.getElementById("loadMoreBtn").addEventListener("click", () => {
+        state.visibleCount += VISIBLE_STEP;
+        renderGrid();
       });
 
       let pendingBookId = null;
