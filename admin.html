@@ -1129,9 +1129,6 @@
         : null;
       const auth = firebaseApp ? firebase.auth() : null;
       const db = firebaseApp ? firebase.firestore() : null;
-      if (db) {
-        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-      }
       const booksCollection = db ? db.collection("books") : null;
       const loansCollection = db ? db.collection("loans") : null;
       const COLORS = ["#ff6b5b", "#ffc94a", "#3fa875", "#3e8eed", "#9b5de5"];
@@ -1365,17 +1362,20 @@
         if (auth) auth.signOut();
       };
 
-      function verifyAdmin(user) {
+      async function verifyAdmin(user) {
         if (!window.firebaseAdminUids.includes(user.uid)) {
           return auth.signOut().then(() => {
             loginError.textContent = "Akun ini bukan admin.";
           });
         }
-        showAdmin().catch((error) => {
+        try {
+          await user.getIdToken(true);
+          await showAdmin();
+        } catch (error) {
           console.error(error);
-          adminError.textContent = `Firestore gagal dimuat (${error.code || "unknown"}). Periksa Firestore Rules dan UID admin.`;
+          adminError.textContent = `Firestore gagal dimuat (${error.code || "unknown"}). Periksa Firestore Rules di Firebase Console untuk UID: ${user.uid}`;
           adminError.classList.remove("hidden");
-        });
+        }
       }
 
       document
@@ -1947,18 +1947,26 @@
       function startRealtimeSync() {
         stopRealtimeSync();
         if (!booksCollection || !loansCollection) return;
-        unsubscribeBooks = booksCollection
-          .orderBy("title")
-          .onSnapshot((snapshot) => {
+        unsubscribeBooks = booksCollection.orderBy("title").onSnapshot(
+          (snapshot) => {
             books = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
             render();
-          });
-        unsubscribeLoans = loansCollection
-          .orderBy("borrowedAt", "desc")
-          .onSnapshot((snapshot) => {
+          },
+          (error) => {
+            console.error("Realtime books error:", error);
+          },
+        );
+        unsubscribeLoans = loansCollection.orderBy("borrowedAt", "desc").onSnapshot(
+          (snapshot) => {
             loans = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
             render();
-          });
+          },
+          (error) => {
+            console.error("Realtime loans error:", error);
+            adminError.textContent = `Data peminjaman gagal disinkronkan (${error.code || "unknown"}). Periksa Firestore Rules di Firebase Console.`;
+            adminError.classList.remove("hidden");
+          },
+        );
       }
 
       async function showAdmin() {
