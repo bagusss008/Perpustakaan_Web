@@ -664,6 +664,47 @@
       .ktp-preview-thumb.visible {
         display: block;
       }
+      .terms-box {
+        background: var(--bg);
+        border: 1.5px solid rgba(62, 142, 237, 0.2);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        font-size: 12.5px;
+        color: var(--ink-soft);
+        line-height: 1.45;
+      }
+      .terms-box-title {
+        font-weight: 800;
+        color: var(--ink);
+        margin: 0 0 6px;
+        font-size: 13px;
+      }
+      .terms-list {
+        margin: 0 0 10px;
+        padding-left: 18px;
+      }
+      .terms-list li {
+        margin-bottom: 4px;
+      }
+      .terms-check {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        cursor: pointer;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ink);
+        line-height: 1.4;
+      }
+      .terms-check input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+        margin: 1px 0 0;
+        flex-shrink: 0;
+        accent-color: var(--leaf);
+        cursor: pointer;
+      }
       .modal-actions {
         display: flex;
         gap: 8px;
@@ -971,6 +1012,20 @@
         <div class="field">
           <label for="loanTime">Jam peminjaman</label>
           <input type="time" id="loanTime" />
+        </div>
+        <div class="terms-box">
+          <p class="terms-box-title">📋 Syarat & Ketentuan Peminjaman</p>
+          <ol class="terms-list">
+            <li>Data diri, kontak aktif, email terverifikasi, dan foto KTP yang diberikan adalah benar dan asli.</li>
+            <li>Masa peminjaman berlaku <strong>7 hari</strong> dan buku wajib dikembalikan tepat waktu.</li>
+            <li>Peminjam wajib menjaga kebersihan serta keutuhan buku (tidak sobek, basah, dicoret, atau hilang).</li>
+            <li>Apabila buku rusak berat atau hilang, peminjam bersedia mengganti sesuai kesepakatan dengan pengelola Rak Ceria.</li>
+            <li>Data peminjam &amp; foto KTP hanya digunakan untuk verifikasi oleh admin Rak Ceria.</li>
+          </ol>
+          <label class="terms-check" for="borrowTermsAgree">
+            <input type="checkbox" id="borrowTermsAgree" />
+            <span>Saya telah membaca dan menyetujui seluruh syarat &amp; ketentuan peminjaman buku Rak Ceria.</span>
+          </label>
         </div>
         <p class="login-error" id="borrowError"></p>
         <div class="modal-actions">
@@ -1781,6 +1836,7 @@
         borrowerKtpInput.value = "";
         borrowerKtpPreview.removeAttribute("src");
         borrowerKtpPreview.classList.remove("visible");
+        document.getElementById("borrowTermsAgree").checked = false;
         verifiedBorrowerEmail = "";
         borrowerEmailVerifiedAt = null;
         borrowerOtpStatus.textContent = "";
@@ -1830,6 +1886,11 @@
             "Unggah foto KTP yang valid (JPG, PNG, atau WebP).";
           return;
         }
+        if (!document.getElementById("borrowTermsAgree").checked) {
+          borrowError.textContent =
+            "Centang persetujuan syarat & ketentuan peminjaman terlebih dahulu.";
+          return;
+        }
 
         const submitBtn = document.getElementById("borrowSubmitBtn");
         submitBtn.disabled = true;
@@ -1874,6 +1935,7 @@
               loanTime,
               borrowedAt,
               dueAt,
+              termsAccepted: true,
               status: "active",
               returnedAt: null,
             });
