@@ -983,14 +983,6 @@
     </div>
 
     <main>
-      <div class="my-books" id="myBooks">
-        <h2>📖 Buku yang sedang kamu pinjam</h2>
-        <p class="my-books-empty" id="myBooksEmpty">
-          Kamu belum meminjam buku. Yuk pilih satu dari rak di bawah!
-        </p>
-        <div id="loanList"></div>
-      </div>
-
       <div class="toolbar">
         <div class="search-box">
           <span>🔎</span>
@@ -1207,26 +1199,164 @@
         return catalogBooksLoaded ? catalogBooks : [];
       }
 
+      const CATALOG_CACHE_KEY = "rakceria_catalog_meta_v1";
+      const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(window.firebaseConfig.projectId)}/databases/(default)/documents/books`;
+      const coverCache = {};
+      const coverInFlight = new Set();
+
+      function readFieldString(fields, key, fallback = "") {
+        return fields && fields[key] && typeof fields[key].stringValue === "string"
+          ? fields[key].stringValue
+          : fallback;
+      }
+
+      function parseRestBook(doc) {
+        const fields = doc.fields || {};
+        const id = String(doc.name || "").split("/").pop();
+        const available =
+          fields.available && typeof fields.available.booleanValue === "boolean"
+            ? fields.available.booleanValue
+            : true;
+        return {
+          id,
+          title: readFieldString(fields, "title", "Buku tanpa judul"),
+          author: readFieldString(fields, "author", "Penulis tidak diketahui"),
+          cat: readFieldString(fields, "cat", "Umum"),
+          age: readFieldString(fields, "age", "Usia bebas"),
+          blurb: readFieldString(fields, "blurb", "Belum ada ringkasan."),
+          color: readFieldString(fields, "color", "var(--sky)"),
+          icon: readFieldString(fields, "icon", "📘"),
+          available,
+        };
+      }
+
+      async function fetchAllBooksMetadataFast() {
+        const maskParams = [
+          "title",
+          "author",
+          "cat",
+          "age",
+          "blurb",
+          "color",
+          "icon",
+          "available",
+        ]
+          .map((f) => `mask.fieldPaths=${encodeURIComponent(f)}`)
+          .join("&");
+
+        let all = [];
+        let pageToken = "";
+        do {
+          const url = `${FIRESTORE_REST_BASE}?pageSize=300&${maskParams}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+          const res = await fetch(url);
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const docs = Array.isArray(data.documents) ? data.documents : [];
+          all = all.concat(docs.map(parseRestBook));
+          pageToken = data.nextPageToken || "";
+        } while (pageToken);
+
+        all.sort((a, b) =>
+          String(a.title || "").localeCompare(String(b.title || ""), "id"),
+        );
+        return all;
+      }
+
+      async function loadCoverForBook(bookId) {
+        if (
+          Object.prototype.hasOwnProperty.call(coverCache, bookId) ||
+          coverInFlight.has(bookId)
+        ) {
+          return;
+        }
+        coverInFlight.add(bookId);
+        try {
+          const url = `${FIRESTORE_REST_BASE}/${encodeURIComponent(bookId)}?mask.fieldPaths=cover`;
+          const res = await fetch(url);
+          if (!res.ok) {
+            coverCache[bookId] = "";
+            return;
+          }
+          const data = await res.json();
+          const cover = readFieldString(data.fields, "cover", "");
+          coverCache[bookId] = cover;
+          if (cover) {
+            const slot = document.querySelector(
+              `.book-cover[data-cover-id="${CSS.escape(String(bookId))}"]`,
+            );
+            if (slot) {
+              slot.innerHTML = `<img src="${escapeHtml(cover)}" alt="Sampul buku" loading="lazy" decoding="async">`;
+            }
+          }
+        } catch (e) {
+          coverCache[bookId] = "";
+        } finally {
+          coverInFlight.delete(bookId);
+        }
+      }
+
+      function queueVisibleCovers(bookList) {
+        const pending = bookList
+          .map((b) => String(b.id))
+          .filter(
+            (id) =>
+              !Object.prototype.hasOwnProperty.call(coverCache, id) &&
+              !coverInFlight.has(id),
+          );
+        if (pending.length === 0) return;
+        const concurrency = 4;
+        let idx = 0;
+        async function worker() {
+          while (idx < pending.length) {
+            const id = pending[idx++];
+            await loadCoverForBook(id);
+          }
+        }
+        for (let i = 0; i < Math.min(concurrency, pending.length); i++) {
+          worker();
+        }
+      }
+
       async function loadCatalogBooks() {
         const noticeEl = document.getElementById("catalogNotice");
+        if (!catalogBooksLoaded) {
+          try {
+            const cachedRaw = sessionStorage.getItem(CATALOG_CACHE_KEY);
+            if (cachedRaw) {
+              const cached = JSON.parse(cachedRaw);
+              if (Array.isArray(cached) && cached.length > 0) {
+                catalogBooks = cached;
+                catalogBooksLoaded = true;
+                noticeEl.textContent = "";
+                render();
+              }
+            }
+          } catch (e) {}
+        }
         if (!catalogBooksLoaded) {
           noticeEl.textContent = "Memuat daftar buku...";
         }
         try {
-          const snapshot = await db.collection("books").orderBy("title").get();
-          catalogBooks = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }));
+          catalogBooks = await fetchAllBooksMetadataFast();
           catalogBooksLoaded = true;
           noticeEl.textContent = "";
+          try {
+            sessionStorage.setItem(
+              CATALOG_CACHE_KEY,
+              JSON.stringify(catalogBooks),
+            );
+          } catch (e) {}
           render();
         } catch (error) {
           console.error("Gagal memuat katalog buku dari Firestore", error);
-          noticeEl.innerHTML =
-            'Daftar buku belum bisa dimuat. Periksa koneksi internet Anda. <button class="retry-btn" id="retryCatalogBtn" type="button">Coba lagi</button>';
-          const retryBtn = document.getElementById("retryCatalogBtn");
-          if (retryBtn) retryBtn.onclick = loadCatalogBooks;
+          if (!catalogBooksLoaded) {
+            noticeEl.innerHTML =
+              'Daftar buku belum bisa dimuat. Periksa koneksi internet Anda. <button class="retry-btn" id="retryCatalogBtn" type="button">Coba lagi</button>';
+            const retryBtn = document.getElementById("retryCatalogBtn");
+            if (retryBtn) retryBtn.onclick = loadCatalogBooks;
+          }
         }
       }
 
@@ -1325,54 +1455,7 @@
       }
 
       function renderMyBooks() {
-        const ids = Object.keys(loans);
-        const emptyEl = document.getElementById("myBooksEmpty");
-        const listEl = document.getElementById("loanList");
-        listEl.innerHTML = "";
-        if (ids.length === 0) {
-          emptyEl.style.display = "block";
-          return;
-        }
-        emptyEl.style.display = "none";
-        ids.forEach((idStr) => {
-          const book = getBooks().find((item) => String(item.id) === idStr);
-          if (!book) return;
-          const loan = normalizeLoan(loans[idStr]);
-          const row = document.createElement("div");
-          row.className = "loan-row";
-          row.innerHTML = `
-      <div class="loan-info">
-        <span>${book.icon}</span>
-        <div>
-          <div class="loan-title">${book.title}</div>
-          <div class="loan-details">
-            <span>Peminjam: ${escapeHtml(loan.borrowerName || "Belum diisi")}</span>
-            <span>Contact: ${escapeHtml(loan.contact || "Belum diisi")}</span>
-            <span>Dipinjam: ${escapeHtml(loan.loanDate || "Data lama")} ${escapeHtml(loan.loanTime || "")}</span>
-            <span class="loan-due">Kembalikan sebelum ${fmtDate(loan.dueAt)}</span>
-          </div>
-        </div>
-      </div>
-      <button class="return-btn" data-id="${escapeHtml(idStr)}">Hapus dari daftar</button>
-    `;
-          listEl.appendChild(row);
-        });
-        listEl.querySelectorAll(".return-btn").forEach((btn) => {
-          btn.onclick = () => {
-            const loan = normalizeLoan(loans[btn.dataset.id]);
-            const historyItem = loanHistory.find(
-              (item) => item.loanId === loan.loanId,
-            );
-            if (historyItem) {
-              historyItem.status = "Dikembalikan";
-              historyItem.returnedAt = Date.now();
-              saveLoanHistory(loanHistory);
-            }
-            delete loans[btn.dataset.id];
-            saveLoans(loans);
-            render();
-          };
-        });
+        // Daftar buku yang sedang dipinjam dikelola khusus di halaman Admin.
       }
 
       function renderGrid() {
@@ -1423,14 +1506,19 @@
               /^var\(--(coral|sky|sun|leaf|berry)\)$/.test(book.color))
               ? book.color
               : "var(--sky)";
-          const cover = String(book.cover || "");
+          const cover = Object.prototype.hasOwnProperty.call(
+            coverCache,
+            String(book.id),
+          )
+            ? coverCache[String(book.id)]
+            : String(book.cover || "");
           const coverMarkup = cover
             ? `<img src="${escapeHtml(cover)}" alt="Sampul ${escapeHtml(book.title)}" loading="lazy" decoding="async">`
             : escapeHtml(book.icon || "📘");
           const card = document.createElement("div");
           card.className = "book";
           card.innerHTML = `
-      <div class="book-cover" style="background:${color};">${coverMarkup}</div>
+      <div class="book-cover" data-cover-id="${escapeHtml(book.id)}" style="background:${color};">${coverMarkup}</div>
       <div class="book-body">
         <div class="book-title">${escapeHtml(book.title || "Buku tanpa judul")}</div>
         <div class="book-author">oleh ${escapeHtml(book.author || "Penulis tidak diketahui")}</div>
@@ -1460,13 +1548,14 @@
             openBorrowModal(btn.dataset.id);
           };
         });
+        queueVisibleCovers(visibleBooks);
       }
 
       function renderBadge() {
         const total = getBooks().filter((book) => book.available !== false).length;
-        const dipinjam = Object.keys(loans).length;
-        document.getElementById("stockBadge").textContent =
-          `${total} judul tersedia · ${dipinjam} sedang kamu pinjam`;
+        document.getElementById("stockBadge").textContent = catalogBooksLoaded
+          ? `${total} judul tersedia`
+          : "Memuat rak buku…";
       }
 
       function render() {
@@ -1821,8 +1910,23 @@
           });
           saveLoans(loans);
           saveLoanHistory(loanHistory);
+          const borrowedBook = catalogBooks.find(
+            (item) => String(item.id) === String(pendingBookId),
+          );
+          if (borrowedBook) {
+            borrowedBook.available = false;
+            try {
+              sessionStorage.setItem(
+                CATALOG_CACHE_KEY,
+                JSON.stringify(catalogBooks),
+              );
+            } catch (e) {}
+          }
           closeBorrowModal();
-          await loadCatalogBooks();
+          render();
+          alert(
+            `Berhasil! Peminjaman "${bookTitle}" sudah tercatat dan masuk ke Admin Rak Ceria.`,
+          );
         } catch (saveError) {
           console.error("Gagal menyimpan peminjaman ke Firestore:", saveError);
           if (saveError && saveError.code === "permission-denied") {
