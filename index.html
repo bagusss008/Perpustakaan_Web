@@ -325,12 +325,13 @@
         box-shadow: 0 12px 0 rgba(0, 0, 0, 0.1);
       }
       .book-cover {
-        height: 96px;
+        height: 112px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 40px;
         color: #fff;
+        cursor: pointer;
       }
       .book-cover img {
         width: 100%;
@@ -354,17 +355,34 @@
         font-size: 14.5px;
         line-height: 1.25;
         font-family: "Baloo 2", sans-serif;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        cursor: pointer;
       }
       .book-author {
         font-size: 12px;
         color: var(--ink-soft);
-        margin-top: -4px;
+        margin-top: -3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .book-blurb {
-        font-size: 12.5px;
+        font-size: 12px;
         color: var(--ink-soft);
         line-height: 1.4;
-        flex: 1;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        margin-bottom: auto;
+      }
+      .book-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
       }
       .book-age {
         font-size: 11px;
@@ -376,18 +394,101 @@
         border-radius: 999px;
         width: fit-content;
       }
-      .borrow-btn {
-        border: none;
+      .book-cat-tag {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--sky);
+        background: rgba(62, 142, 237, 0.11);
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .book-card-actions {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .detail-btn {
+        border: 1.5px solid rgba(62, 142, 237, 0.28);
+        background: transparent;
+        color: var(--sky);
         cursor: pointer;
-        margin-top: 4px;
-        padding: 9px;
+        padding: 8px 10px;
         border-radius: 8px;
         font-family: "Nunito", sans-serif;
         font-weight: 800;
-        font-size: 13.5px;
+        font-size: 12.5px;
+        transition: background-color 0.15s ease;
+      }
+      .detail-btn:hover {
+        background: rgba(62, 142, 237, 0.09);
+      }
+      .borrow-btn {
+        flex: 1;
+        border: none;
+        cursor: pointer;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-family: "Nunito", sans-serif;
+        font-weight: 800;
+        font-size: 12.5px;
         transition:
           transform 0.15s ease,
           filter 0.15s ease;
+      }
+      .book-detail-box {
+        max-width: 480px;
+      }
+      .book-detail-cover {
+        width: 100%;
+        height: 200px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 64px;
+        color: #fff;
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+      .book-detail-cover img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: rgba(0, 0, 0, 0.06);
+      }
+      .book-detail-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 8px 0 12px;
+      }
+      .book-detail-status {
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 3px 10px;
+        border-radius: 999px;
+      }
+      .book-detail-status.avail {
+        background: rgba(63, 168, 117, 0.14);
+        color: var(--leaf);
+      }
+      .book-detail-status.borrowed {
+        background: rgba(255, 107, 91, 0.14);
+        color: var(--coral);
+      }
+      .book-detail-desc {
+        background: var(--bg);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: var(--ink);
+        white-space: pre-line;
       }
       .borrow-btn.available:hover,
       .return-btn:hover {
@@ -935,6 +1036,24 @@
         <span class="hero-badge" id="stockBadge">Memuat rak buku…</span>
       </div>
     </header>
+
+    <div class="modal-overlay hidden" id="bookDetailModal">
+      <div class="modal-box book-detail-box">
+        <div class="book-detail-cover" id="detailCover"></div>
+        <h3 id="detailTitle">Judul Buku</h3>
+        <p class="modal-sub" id="detailAuthor">oleh Penulis</p>
+        <div class="book-detail-meta" id="detailMeta"></div>
+        <div class="book-detail-desc" id="detailDesc"></div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="detailCloseBtn" type="button">
+            Tutup
+          </button>
+          <button class="btn-primary" id="detailBorrowBtn" type="button">
+            Pinjam Buku Ini
+          </button>
+        </div>
+      </div>
+    </div>
 
     <div class="modal-overlay hidden" id="borrowModal">
       <div class="modal-box">
@@ -1573,15 +1692,21 @@
           const card = document.createElement("div");
           card.className = "book";
           card.innerHTML = `
-      <div class="book-cover" data-cover-id="${escapeHtml(book.id)}" style="background:${color};">${coverMarkup}</div>
+      <div class="book-cover" data-cover-id="${escapeHtml(book.id)}" data-detail-id="${escapeHtml(book.id)}" style="background:${color};">${coverMarkup}</div>
       <div class="book-body">
-        <div class="book-title">${escapeHtml(book.title || "Buku tanpa judul")}</div>
-        <div class="book-author">oleh ${escapeHtml(book.author || "Penulis tidak diketahui")}</div>
-        <div class="book-age">${escapeHtml(book.age || "Usia bebas")}</div>
+        <div class="book-title" data-detail-id="${escapeHtml(book.id)}" title="${escapeHtml(book.title || "Buku tanpa judul")}">${escapeHtml(book.title || "Buku tanpa judul")}</div>
+        <div class="book-author" title="${escapeHtml(book.author || "")}">oleh ${escapeHtml(book.author || "Penulis tidak diketahui")}</div>
+        <div class="book-tags">
+          <span class="book-age">${escapeHtml(book.age || "Usia bebas")}</span>
+          <span class="book-cat-tag">${escapeHtml(book.cat || "Umum")}</span>
+        </div>
         <div class="book-blurb">${escapeHtml(book.blurb || "Belum ada ringkasan.")}</div>
-        <button class="borrow-btn ${isBorrowed ? "borrowed" : "available"}" data-id="${escapeHtml(book.id)}" ${isBorrowed ? "disabled" : ""}>
-          ${isBorrowed ? "Sedang Dipinjam" : "Pinjam Buku Ini"}
-        </button>
+        <div class="book-card-actions">
+          <button class="detail-btn" data-detail-id="${escapeHtml(book.id)}" type="button">Detail</button>
+          <button class="borrow-btn ${isBorrowed ? "borrowed" : "available"}" data-id="${escapeHtml(book.id)}" ${isBorrowed ? "disabled" : ""}>
+            ${isBorrowed ? "Dipinjam" : "Pinjam"}
+          </button>
+        </div>
       </div>
     `;
           fragment.appendChild(card);
@@ -1603,8 +1728,100 @@
             openBorrowModal(btn.dataset.id);
           };
         });
+        grid.querySelectorAll("[data-detail-id]").forEach((el) => {
+          el.onclick = () => {
+            openBookDetailModal(el.dataset.detailId);
+          };
+        });
         queueVisibleCovers(visibleBooks);
       }
+
+      const bookDetailModal = document.getElementById("bookDetailModal");
+      let activeDetailBookId = null;
+
+      function formatBookBlurb(text) {
+        return String(text || "Belum ada ringkasan.")
+          .replace(/\s*\*\s+/g, "\n• ")
+          .replace(/^\n+/, "")
+          .trim();
+      }
+
+      function openBookDetailModal(bookId) {
+        const book = getBooks().find(
+          (item) => String(item.id) === String(bookId),
+        );
+        if (!book) return;
+        activeDetailBookId = String(book.id);
+        const isBorrowed = !!loans[book.id] || book.available === false;
+        const color =
+          typeof book.color === "string" &&
+          (/^#[0-9a-f]{3,8}$/i.test(book.color) ||
+            /^var\(--(coral|sky|sun|leaf|berry)\)$/.test(book.color))
+            ? book.color
+            : "var(--sky)";
+        const cover = Object.prototype.hasOwnProperty.call(
+          coverCache,
+          activeDetailBookId,
+        )
+          ? coverCache[activeDetailBookId]
+          : String(book.cover || "");
+
+        const detailCover = document.getElementById("detailCover");
+        detailCover.style.background = color;
+        detailCover.innerHTML = cover
+          ? `<img src="${escapeHtml(cover)}" alt="Sampul ${escapeHtml(book.title)}">`
+          : escapeHtml(book.icon || "📘");
+
+        if (!Object.prototype.hasOwnProperty.call(coverCache, activeDetailBookId)) {
+          loadCoverForBook(activeDetailBookId).then(() => {
+            const loadedCover = coverCache[activeDetailBookId];
+            if (loadedCover && activeDetailBookId === String(book.id)) {
+              detailCover.innerHTML = `<img src="${escapeHtml(loadedCover)}" alt="Sampul ${escapeHtml(book.title)}">`;
+            }
+          });
+        }
+
+        document.getElementById("detailTitle").textContent =
+          book.title || "Buku tanpa judul";
+        document.getElementById("detailAuthor").textContent =
+          `oleh ${book.author || "Penulis tidak diketahui"}`;
+        document.getElementById("detailMeta").innerHTML = `
+          <span class="book-age">${escapeHtml(book.age || "Usia bebas")}</span>
+          <span class="book-cat-tag">${escapeHtml(book.cat || "Umum")}</span>
+          <span class="book-detail-status ${isBorrowed ? "borrowed" : "avail"}">${isBorrowed ? "Sedang Dipinjam" : "Tersedia"}</span>
+        `;
+        document.getElementById("detailDesc").textContent = formatBookBlurb(
+          book.blurb,
+        );
+
+        const borrowBtn = document.getElementById("detailBorrowBtn");
+        borrowBtn.disabled = isBorrowed;
+        borrowBtn.textContent = isBorrowed
+          ? "Sedang Dipinjam"
+          : "Pinjam Buku Ini";
+        borrowBtn.onclick = () => {
+          if (isBorrowed) return;
+          closeBookDetailModal();
+          openBorrowModal(book.id);
+        };
+
+        bookDetailModal.classList.remove("hidden");
+      }
+
+      function closeBookDetailModal() {
+        activeDetailBookId = null;
+        bookDetailModal.classList.add("hidden");
+      }
+
+      document.getElementById("detailCloseBtn").onclick = closeBookDetailModal;
+      bookDetailModal.addEventListener("click", (event) => {
+        if (event.target === bookDetailModal) closeBookDetailModal();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !bookDetailModal.classList.contains("hidden")) {
+          closeBookDetailModal();
+        }
+      });
 
       function renderBadge() {
         const total = getBooks().filter((book) => book.available !== false).length;
